@@ -1,0 +1,116 @@
+from fastapi import FastAPI, File, UploadFile, HTTPException
+from pydantic import BaseModel
+import requests
+import os
+import uuid
+
+LANGFLOW_API_KEY = os.getenv("LANGFLOW_API_KEY")
+
+app = FastAPI(
+    title="My FastAPI Application",
+    description="A simple FastAPI application",
+    version="0.1.0"
+)
+
+class SearchRequest(BaseModel):
+    query: str
+
+def load_sources():
+    return [{"name": "Handbook", "path": "data/handbook.txt", "type": "text_file"}]
+
+def _upload_source(file):
+    upload_response = requests.post(
+            "http://localhost:7860/api/v2/files",
+            headers={"x-api-key": LANGFLOW_API_KEY},
+            files={
+                "file": (
+                    file.filename,
+                    file.file,
+                    file.content_type or "text/plain",
+                )
+            },
+            timeout=60,
+        )
+
+    print(f"Upload response json: {upload_response.json()}")
+    print(f"Upload response status code: {upload_response.status_code}")
+
+    upload_response.raise_for_status()
+
+    return upload_response.json()["path"]
+
+def _ingest_source(uploaded_path, filename):
+    ingest_response = requests.post(
+        "http://localhost:7860/api/v1/run/e7e18344-f391-4471-98c6-821716751d01",
+        headers={
+            "x-api-key": LANGFLOW_API_KEY,
+            "Content-Type": "application/json",
+        },
+        json={
+            "output_type": "text",
+            "input_type": "text",
+            "input_value": f"Ingest {filename}",
+            "tweaks": {
+                "File-YQJBf": {"path": [uploaded_path]}
+            },
+        },
+        timeout=120,
+    )
+
+    print(f"Ingest response json: {ingest_response.json()}")
+    print(f"Ingest response status code: {ingest_response.status_code}")
+    ingest_response.raise_for_status()
+
+    return {"status": "success", "message": f"File '{filename}' ingested successfully."}
+
+@app.get("/health")
+async def health_check():
+    return {"status": "ok"}
+
+@app.post("/chat")
+async def chat_with_ai(request: SearchRequest):
+    url = "http://localhost:7860/api/v1/run/37a7cf83-3b99-4db4-9745-e87cf8fb7af7"
+
+    # Request payload configuration
+    payload = {
+        "output_type": "chat",
+        "input_type": "chat",
+        "input_value": request.query
+    }
+
+    payload["session_id"] = str(uuid.uuid4())
+
+    headers = {"x-api-key": LANGFLOW_API_KEY}
+
+    try:
+        # Send API request
+        response = requests.request("POST", url, json=payload, headers=headers)
+        response.raise_for_status()
+
+        return {"status": "success", "response": response.json()["outputs"][0]["outputs"][0]["results"]["message"]["data"]["text"]}
+
+    except Exception as e:
+        return {"status": "error", "message": str(e)}
+
+
+@app.post("/upload_source")
+def upload_source(file: UploadFile = File(...)):
+    if not LANGFLOW_API_KEY:
+        raise HTTPException(status_code=503, detail="LANGFLOW_API_KEY is missing")
+
+    uploaded_path = _upload_source(file)
+    ingest_response = _ingest_source(uploaded_path, file.filename)
+
+    return ingest_response
+
+@app.get("/sources")
+def load_sources():
+    upload_response = requests.get(
+            "http://localhost:7860/api/v2/files",
+            headers={"x-api-key": LANGFLOW_API_KEY},
+            timeout=60,
+        )
+
+    upload_response.raise_for_status()
+
+    return upload_response.json()

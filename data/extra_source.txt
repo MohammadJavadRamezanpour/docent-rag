@@ -1,0 +1,11 @@
+# North Ridge Weather Annex Notes
+
+The North Ridge Weather Annex launches its weather balloon at 6:15 a.m. on weekdays. The launch log is kept in a black binder beside the rooftop door.
+
+The rooftop wind sensor is checked on the first Monday of each month. The calibration kit is stored in an orange case in Room 2.
+
+Staff copy the weather station's daily readings to an archive drive every Thursday before 5:00 p.m. The archive drive is kept in the locked equipment cabinet.
+
+When wind speeds reach 35 knots, the weather station sends an alert to the harbor office. The harbor office then posts a notice on the staff board.
+
+Visitors can view live rainfall measurements on the display in the ground-floor lobby. The display refreshes every ten minutes.
