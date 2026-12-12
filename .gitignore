@@ -4,3 +4,5 @@ __pycache__/
 *.py[cod]
 env/
 .venv/
+goal.md
+project description.md
