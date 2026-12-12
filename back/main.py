@@ -3,6 +3,7 @@ from pydantic import BaseModel
 import requests
 import os
 import uuid
+from pathlib import Path
 
 LANGFLOW_API_KEY = os.getenv("LANGFLOW_API_KEY")
 
@@ -16,7 +17,8 @@ class SearchRequest(BaseModel):
     query: str
 
 def load_sources():
-    return [{"name": "Handbook", "path": "data/handbook.txt", "type": "text_file"}]
+    handbook_path = Path(__file__).resolve().parent / "data" / "handbook.txt"
+    return [{"name": "Handbook", "path": str(handbook_path), "type": "text_file"}]
 
 def _upload_source(file):
     upload_response = requests.post(
