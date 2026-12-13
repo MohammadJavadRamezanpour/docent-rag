@@ -35,12 +35,21 @@ services:
     image: langflowai/langflow:1.14.0
     environment:
       LANGFLOW_AUTO_LOGIN: "true"
+      LANGFLOW_FEATURE_INSTANCE_MIGRATION: "true"
       LANGFLOW_CONFIG_DIR: /app/langflow
       LANGFLOW_SAVE_DB_IN_CONFIG_DIR: "true"
+      # Import (and update) every flow JSON in langflow/flows on each start.
+      LANGFLOW_LOAD_FLOWS_PATH: /app/flows
+      # Accept the same API key the api service sends (from .env), headless.
+      LANGFLOW_API_KEY_SOURCE: env
+      LANGFLOW_API_KEY: ${LANGFLOW_API_KEY:-}
+      # Imported as a global variable for the Agent and knowledge-base embeddings.
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
     ports:
       - "127.0.0.1:${LANGFLOW_PORT:-7860}:7860"
     volumes:
       - langflow-data:/app/langflow
+      - ./langflow/flows:/app/flows:ro
     restart: unless-stopped
 
 volumes:

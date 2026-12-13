@@ -12,6 +12,7 @@ services:
       LANGFLOW_API_KEY: ${LANGFLOW_API_KEY:?Set LANGFLOW_API_KEY in .env.production}
       LANGFLOW_DATABASE_URL: ${LANGFLOW_DATABASE_URL:?Set LANGFLOW_DATABASE_URL to your production PostgreSQL URL}
       LANGFLOW_CONFIG_DIR: /app/langflow
+      OPENAI_API_KEY: ${OPENAI_API_KEY:?Set OPENAI_API_KEY in .env.production}
     volumes:
       - langflow-data:/app/langflow
     restart: unless-stopped

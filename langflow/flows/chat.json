@@ -1467,7 +1467,7 @@
                 "info": "Select the knowledge to load data from.",
                 "name": "knowledge_base",
                 "options": [
-                  "My Knowledge"
+                  "My_Knowledge"
                 ],
                 "options_metadata": [],
                 "override_skip": false,
@@ -1482,7 +1482,7 @@
                 "trace_as_metadata": true,
                 "track_in_telemetry": true,
                 "type": "str",
-                "value": "My Knowledge"
+                "value": "My_Knowledge"
               },
               "metadata_filter": {
                 "_input_type": "MessageTextInput",
