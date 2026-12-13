@@ -94,7 +94,6 @@ async def chat_with_ai(request: SearchRequest):
     except Exception as e:
         return {"status": "error", "message": str(e)}
 
-
 @app.post("/upload_source")
 def upload_source(file: UploadFile = File(...)):
     if not LANGFLOW_API_KEY:
@@ -116,3 +115,41 @@ def load_sources():
     upload_response.raise_for_status()
 
     return upload_response.json()
+
+@app.delete("/sources/{file_id}")
+def delete_source(file_id: uuid.UUID):
+    if not LANGFLOW_API_KEY:
+        raise HTTPException(status_code=503, detail="LANGFLOW_API_KEY is missing")
+
+    try:
+        response = requests.delete(
+            f"http://localhost:7860/api/v2/files/{file_id}",
+            headers={"x-api-key": LANGFLOW_API_KEY},
+            timeout=30,
+        )
+    except requests.RequestException as error:
+        raise HTTPException(
+            status_code=502,
+            detail="Could not connect to Langflow",
+        ) from error
+
+    if response.status_code == 404:
+        raise HTTPException(status_code=404, detail="Source file not found")
+
+    if response.status_code in (401, 403):
+        raise HTTPException(
+            status_code=response.status_code,
+            detail="Langflow rejected the API key",
+        )
+
+    if not response.ok:
+        raise HTTPException(
+            status_code=502,
+            detail=f"Langflow could not delete the file ({response.status_code})",
+        )
+
+    return {
+        "status": "success",
+        "file_id": str(file_id),
+        "message": "Uploaded file deleted from Langflow",
+    }
