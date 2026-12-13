@@ -1,0 +1,47 @@
+services:
+  api:
+    build:
+      context: .
+      dockerfile: back/Dockerfile
+    environment:
+      LANGFLOW_BASE_URL: http://langflow:7860
+      LANGFLOW_API_KEY: ${LANGFLOW_API_KEY:-}
+      LANGFLOW_CHAT_FLOW_ID: ${LANGFLOW_CHAT_FLOW_ID:-37a7cf83-3b99-4db4-9745-e87cf8fb7af7}
+      LANGFLOW_INGEST_FLOW_ID: ${LANGFLOW_INGEST_FLOW_ID:-e7e18344-f391-4471-98c6-821716751d01}
+    restart: unless-stopped
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/health', timeout=3)"
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  web:
+    build:
+      context: .
+      dockerfile: front/Dockerfile
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${WEB_PORT:-8080}:80"
+    restart: unless-stopped
+
+  langflow:
+    image: langflowai/langflow:1.14.0
+    environment:
+      LANGFLOW_AUTO_LOGIN: "true"
+      LANGFLOW_CONFIG_DIR: /app/langflow
+      LANGFLOW_SAVE_DB_IN_CONFIG_DIR: "true"
+    ports:
+      - "127.0.0.1:${LANGFLOW_PORT:-7860}:7860"
+    volumes:
+      - langflow-data:/app/langflow
+    restart: unless-stopped
+
+volumes:
+  langflow-data:

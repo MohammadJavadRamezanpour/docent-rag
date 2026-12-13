@@ -6,6 +6,13 @@ import uuid
 from pathlib import Path
 
 LANGFLOW_API_KEY = os.getenv("LANGFLOW_API_KEY")
+LANGFLOW_BASE_URL = os.getenv("LANGFLOW_BASE_URL", "http://localhost:7860").rstrip("/")
+LANGFLOW_CHAT_FLOW_ID = os.getenv(
+    "LANGFLOW_CHAT_FLOW_ID", "37a7cf83-3b99-4db4-9745-e87cf8fb7af7"
+)
+LANGFLOW_INGEST_FLOW_ID = os.getenv(
+    "LANGFLOW_INGEST_FLOW_ID", "e7e18344-f391-4471-98c6-821716751d01"
+)
 
 app = FastAPI(
     title="My FastAPI Application",
@@ -22,7 +29,7 @@ def load_sources():
 
 def _upload_source(file):
     upload_response = requests.post(
-            "http://localhost:7860/api/v2/files",
+            f"{LANGFLOW_BASE_URL}/api/v2/files",
             headers={"x-api-key": LANGFLOW_API_KEY},
             files={
                 "file": (
@@ -43,7 +50,7 @@ def _upload_source(file):
 
 def _ingest_source(uploaded_path, filename):
     ingest_response = requests.post(
-        "http://localhost:7860/api/v1/run/e7e18344-f391-4471-98c6-821716751d01",
+        f"{LANGFLOW_BASE_URL}/api/v1/run/{LANGFLOW_INGEST_FLOW_ID}",
         headers={
             "x-api-key": LANGFLOW_API_KEY,
             "Content-Type": "application/json",
@@ -71,7 +78,7 @@ async def health_check():
 
 @app.post("/chat")
 async def chat_with_ai(request: SearchRequest):
-    url = "http://localhost:7860/api/v1/run/37a7cf83-3b99-4db4-9745-e87cf8fb7af7"
+    url = f"{LANGFLOW_BASE_URL}/api/v1/run/{LANGFLOW_CHAT_FLOW_ID}"
 
     # Request payload configuration
     payload = {
@@ -107,7 +114,7 @@ def upload_source(file: UploadFile = File(...)):
 @app.get("/sources")
 def load_sources():
     upload_response = requests.get(
-            "http://localhost:7860/api/v2/files",
+            f"{LANGFLOW_BASE_URL}/api/v2/files",
             headers={"x-api-key": LANGFLOW_API_KEY},
             timeout=60,
         )
@@ -123,7 +130,7 @@ def delete_source(file_id: uuid.UUID):
 
     try:
         response = requests.delete(
-            f"http://localhost:7860/api/v2/files/{file_id}",
+            f"{LANGFLOW_BASE_URL}/api/v2/files/{file_id}",
             headers={"x-api-key": LANGFLOW_API_KEY},
             timeout=30,
         )
