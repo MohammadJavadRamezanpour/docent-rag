@@ -1,0 +1,54 @@
+services:
+  langflow:
+    build:
+      context: .
+      dockerfile: langflow/Dockerfile
+    environment:
+      LANGFLOW_BACKEND_ONLY: "true"
+      LANGFLOW_AUTO_LOGIN: "false"
+      LANGFLOW_SUPERUSER_PASSWORD: ${LANGFLOW_SUPERUSER_PASSWORD:?Set LANGFLOW_SUPERUSER_PASSWORD in .env.production}
+      LANGFLOW_SECRET_KEY: ${LANGFLOW_SECRET_KEY:?Set LANGFLOW_SECRET_KEY in .env.production}
+      LANGFLOW_API_KEY_SOURCE: env
+      LANGFLOW_API_KEY: ${LANGFLOW_API_KEY:?Set LANGFLOW_API_KEY in .env.production}
+      LANGFLOW_DATABASE_URL: ${LANGFLOW_DATABASE_URL:?Set LANGFLOW_DATABASE_URL to your production PostgreSQL URL}
+      LANGFLOW_CONFIG_DIR: /app/langflow
+    volumes:
+      - langflow-data:/app/langflow
+    restart: unless-stopped
+
+  api:
+    build:
+      context: .
+      dockerfile: back/Dockerfile
+    environment:
+      LANGFLOW_BASE_URL: http://langflow:7860
+      LANGFLOW_API_KEY: ${LANGFLOW_API_KEY:?Set LANGFLOW_API_KEY in .env.production}
+      LANGFLOW_CHAT_FLOW_ID: ${LANGFLOW_CHAT_FLOW_ID:-37a7cf83-3b99-4db4-9745-e87cf8fb7af7}
+      LANGFLOW_INGEST_FLOW_ID: ${LANGFLOW_INGEST_FLOW_ID:-e7e18344-f391-4471-98c6-821716751d01}
+    depends_on:
+      - langflow
+    restart: unless-stopped
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/health', timeout=3)"
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  web:
+    build:
+      context: .
+      dockerfile: front/Dockerfile
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "${WEB_PORT:-8080}:80"
+    restart: unless-stopped
+
+volumes:
+  langflow-data:
