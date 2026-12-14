@@ -23,9 +23,40 @@ app = FastAPI(
 class SearchRequest(BaseModel):
     query: str
 
-def load_sources():
-    handbook_path = Path(__file__).resolve().parent / "data" / "handbook.txt"
-    return [{"name": "Handbook", "path": str(handbook_path), "type": "text_file"}]
+def _reset_knowledge_base(knowledge_name):
+    delete_response = requests.delete(
+            f"{LANGFLOW_BASE_URL}/api/v1/knowledge_bases/{knowledge_name}",
+            headers={"x-api-key": LANGFLOW_API_KEY},
+            timeout=60,
+        )
+
+    print(f"Delete response json: {delete_response.json()}")
+    print(f"Delete response status code: {delete_response.status_code}")
+
+    if delete_response.status_code != 404:
+        delete_response.raise_for_status()
+
+    create_response = requests.post(
+        f"{LANGFLOW_BASE_URL}/api/v1/knowledge_bases",
+        headers={"x-api-key": LANGFLOW_API_KEY},
+        json={"name": knowledge_name, "embedding_provider": "OpenAI", "embedding_model": "text-embedding-3-small"},
+        timeout=60,
+    )
+    
+    print(f"Create response json: {create_response.json()}")
+    print(f"Create response status code: {create_response.status_code}")
+
+    create_response.raise_for_status()
+
+    return create_response.json()
+
+def _reingest_all_sources():
+    sources = load_sources()
+
+    for source in sources:
+        _ingest_source(source["path"], source["name"])
+
+    return {"status": "success", "message": "All sources re-ingested successfully."}
 
 def _upload_source(file):
     upload_response = requests.post(
@@ -113,15 +144,15 @@ def upload_source(file: UploadFile = File(...)):
 
 @app.get("/sources")
 def load_sources():
-    upload_response = requests.get(
+    load_response = requests.get(
             f"{LANGFLOW_BASE_URL}/api/v2/files",
             headers={"x-api-key": LANGFLOW_API_KEY},
             timeout=60,
         )
 
-    upload_response.raise_for_status()
+    load_response.raise_for_status()
 
-    return upload_response.json()
+    return load_response.json()
 
 @app.delete("/sources/{file_id}")
 def delete_source(file_id: uuid.UUID):
@@ -155,8 +186,14 @@ def delete_source(file_id: uuid.UUID):
             detail=f"Langflow could not delete the file ({response.status_code})",
         )
 
+    try:
+        _reset_knowledge_base("My_Knowledge")
+        _reingest_all_sources()
+    except Exception as error:
+        raise HTTPException(status_code=502, detail="File deleted, but the knowledge base rebuild failed") from error
+
     return {
         "status": "success",
         "file_id": str(file_id),
-        "message": "Uploaded file deleted from Langflow",
+        "message": "File deleted and knowledge base rebuilt",
     }
