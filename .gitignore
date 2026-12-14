@@ -9,3 +9,4 @@ env/
 .venv/
 goal.md
 project description.md
+.pytest_cache/
