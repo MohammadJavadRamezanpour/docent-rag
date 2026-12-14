@@ -14,9 +14,9 @@ Source Chat is a full-stack retrieval-augmented generation (RAG) app: a React an
 ![Docker](https://img.shields.io/badge/Docker_Compose-2496ED?logo=docker&logoColor=white)
 ![Tests](https://img.shields.io/badge/tests-45_passing-2EA043)
 
-![Source Chat demo: a file is uploaded, a question about it is answered, the file is deleted, and the same question now gets "I don't know"](docs/demo.gif)
+![Source Chat demo: a file is uploaded, a question and a follow-up about it are answered, the file is deleted, and the same question now gets "I don't know"](docs/demo.gif)
 
-<sub>Upload a file, ask about it, delete it, and ask again: the assistant no longer knows.</sub>
+<sub>Upload a file, ask about it and follow up ("Does it print in colour?"), delete it, and ask again: the assistant no longer knows.</sub>
 
 ## Features
 
@@ -29,7 +29,9 @@ Source Chat is a full-stack retrieval-augmented generation (RAG) app: a React an
 
 ## Screenshots
 
-![A conversation with two sources: a plain answer and a formatted list of milestones](docs/screenshots/chat.png)
+![A conversation with follow-up questions: a list of milestones, then "When is the second one?" and "Who leads it?" answered from memory](docs/screenshots/chat.png)
+
+<p align="center"><sub>Follow-up questions like "When is the second one?" work because each conversation keeps its own memory.</sub></p>
 
 <table>
   <tr>
@@ -217,3 +219,4 @@ A `FakeLangflow` test double ([`back/tests/helpers.py`](back/tests/helpers.py)) 
 - **Evaluation:** a script with sample questions and expected passages to measure answer quality.
 - **CI:** run the tests and the frontend build on every push.
 - **Accounts:** the app currently has a single shared library of sources, with no user accounts.
+- **Deleting doesn't reach open conversations:** a deleted file leaves the knowledge base, but a conversation that already discussed it still remembers those answers. Start a new chat after deleting a file.
