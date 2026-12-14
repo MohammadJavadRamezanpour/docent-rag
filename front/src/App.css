@@ -507,6 +507,8 @@
   display: flex;
   min-width: 0;
   min-height: 0;
+  /* Fill the rest of the screen on phones, where the layout is a column. */
+  flex: 1;
   flex-direction: column;
 }
 

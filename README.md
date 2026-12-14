@@ -14,9 +14,9 @@ Source Chat is a full-stack retrieval-augmented generation (RAG) app: a React an
 ![Docker](https://img.shields.io/badge/Docker_Compose-2496ED?logo=docker&logoColor=white)
 ![Tests](https://img.shields.io/badge/tests-45_passing-2EA043)
 
-<!-- Demo: record a short GIF (upload → ask → delete → ask again), save it as docs/demo.gif, and uncomment:
-![Source Chat demo](docs/demo.gif)
--->
+![Source Chat demo: a file is uploaded, a question about it is answered, the file is deleted, and the same question now gets "I don't know"](docs/demo.gif)
+
+<sub>Upload a file, ask about it, delete it, and ask again: the assistant no longer knows.</sub>
 
 ## Features
 
@@ -26,6 +26,21 @@ Source Chat is a full-stack retrieval-augmented generation (RAG) app: a React an
 - **Readable answers.** Lists, bold text and code in answers are rendered, with a copy button on each answer.
 - **Clear feedback.** Live API status, upload and delete progress, distinct success and error messages, and a one-click retry for failed answers.
 - **Works on phones.** On small screens the sources fold into a toggle and the chat keeps the full height.
+
+## Screenshots
+
+![A conversation with two sources: a plain answer and a formatted list of milestones](docs/screenshots/chat.png)
+
+<table>
+  <tr>
+    <td width="77%"><img src="docs/screenshots/empty-state.png" alt="The welcome screen with suggested questions"></td>
+    <td width="23%"><img src="docs/screenshots/mobile.png" alt="The same conversation on a phone"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>Welcome screen with starter questions</sub></td>
+    <td align="center"><sub>Phone layout</sub></td>
+  </tr>
+</table>
 
 ## Architecture
 
