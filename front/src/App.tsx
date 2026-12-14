@@ -64,7 +64,11 @@ function App() {
   const [question, setQuestion] = useState('')
   const [sending, setSending] = useState(false)
   const [uploading, setUploading] = useState(false)
+  const [deletingId, setDeletingId] = useState<string | null>(null)
   const [notice, setNotice] = useState('')
+  // Deleting rebuilds the whole knowledge base, so block uploads and other
+  // deletes until it finishes.
+  const busy = uploading || deletingId !== null
   const fileInput = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
@@ -105,6 +109,43 @@ function App() {
     } finally {
       setUploading(false)
       input.value = ''
+    }
+  }
+
+  async function handleDelete(source: Source) {
+    if (!source.id || busy) return
+
+    const confirmed = window.confirm(
+      `Delete "${source.name}"? The assistant will stop using it.`,
+    )
+    if (!confirmed) return
+
+    setDeletingId(source.id)
+    setNotice('')
+
+    try {
+      const response = await fetch(`/api/sources/${source.id}`, {
+        method: 'DELETE',
+      })
+
+      const result = (await response.json()) as ApiResponse
+
+      if (!response.ok || result.status !== 'success') {
+        throw new Error(result.detail ?? result.message ?? 'Delete failed.')
+      }
+
+      setNotice(`${source.name} was deleted.`)
+    } catch (error: unknown) {
+      setNotice(getErrorMessage(error))
+    } finally {
+      // Refresh even after a failure: the file may be gone even if the
+      // knowledge base rebuild failed.
+      try {
+        setSources(await fetchSources())
+      } catch {
+        // Keep the current list; the notice already explains the error.
+      }
+      setDeletingId(null)
     }
   }
 
@@ -180,7 +221,7 @@ function App() {
             className="upload-button"
             type="button"
             onClick={() => fileInput.current?.click()}
-            disabled={uploading}
+            disabled={busy}
           >
             {uploading ? 'Uploading…' : '+ Add a source'}
           </button>
@@ -209,7 +250,27 @@ function App() {
                     <strong>{source.name}</strong>
                     <span>{formatFileSize(source.size)}</span>
                   </div>
-                  <span className="ready-dot" title="Uploaded to Langflow" />
+                  {deletingId === source.id ? (
+                    <span className="deleting-label">Deleting…</span>
+                  ) : (
+                    <>
+                      <span className="ready-dot" title="Uploaded to Langflow" />
+                      {source.id && (
+                        <button
+                          className="delete-button"
+                          type="button"
+                          onClick={() => handleDelete(source)}
+                          disabled={busy}
+                          aria-label={`Delete ${source.name}`}
+                          title="Delete source"
+                        >
+                          <svg viewBox="0 0 24 24" aria-hidden="true">
+                            <path d="M4 7h16M10 11v6M14 11v6M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2l1-12M9 7V4h6v3" />
+                          </svg>
+                        </button>
+                      )}
+                    </>
+                  )}
                 </div>
               ))
             )}

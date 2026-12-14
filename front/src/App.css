@@ -194,6 +194,57 @@
   background: #42b883;
 }
 
+.delete-button {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  flex: 0 0 auto;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  color: #a3a9b6;
+  background: transparent;
+  cursor: pointer;
+}
+
+.delete-button svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.delete-button:hover,
+.delete-button:focus-visible {
+  color: #d64545;
+  background: #fdeeee;
+}
+
+.delete-button:focus-visible {
+  outline: 2px solid #d64545;
+  outline-offset: 1px;
+}
+
+.delete-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.4;
+}
+
+.delete-button:disabled:hover {
+  color: #a3a9b6;
+  background: transparent;
+}
+
+.deleting-label {
+  flex: 0 0 auto;
+  color: #d64545;
+  font-size: 11px;
+}
+
 .sidebar-footer {
   margin-top: auto;
   padding: 16px 6px 0;
