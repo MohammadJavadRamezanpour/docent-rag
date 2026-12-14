@@ -2,7 +2,7 @@ from fastapi import FastAPI
 from .routers import sources, chat, health
 
 app = FastAPI(
-    title="Source Chat API",
+    title="Docent API",
     description="Ask questions about your own documents.",
     version="0.1.0",
 )

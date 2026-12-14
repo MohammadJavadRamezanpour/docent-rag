@@ -131,7 +131,7 @@ export function ChatPanel({
         <div className="conversation-inner">
           {empty ? (
             <div className="empty-chat">
-              <div className="empty-mark" aria-hidden="true">S</div>
+              <div className="empty-mark" aria-hidden="true">D</div>
               <h2>What would you like to know?</h2>
               {noSources ? (
                 <>
@@ -168,7 +168,7 @@ export function ChatPanel({
             messages.map((message) => (
               <div className={`message-row ${message.role}`} key={message.id}>
                 {message.role === 'assistant' && (
-                  <span className="message-avatar" aria-hidden="true">S</span>
+                  <span className="message-avatar" aria-hidden="true">D</span>
                 )}
                 <div className="message-body">
                   <div
@@ -211,7 +211,7 @@ export function ChatPanel({
 
           {sending && (
             <div className="message-row assistant">
-              <span className="message-avatar" aria-hidden="true">S</span>
+              <span className="message-avatar" aria-hidden="true">D</span>
               <div className="message-bubble typing">
                 <span className="typing-dots" aria-hidden="true">
                   <span />

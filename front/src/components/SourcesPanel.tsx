@@ -164,9 +164,9 @@ export function SourcesPanel({
     <aside className={`sidebar${open ? ' is-open' : ''}`}>
       <div className="sidebar-top">
         <div className="brand">
-          <div className="brand-mark" aria-hidden="true">S</div>
+          <div className="brand-mark" aria-hidden="true">D</div>
           <div>
-            <strong>Source Chat</strong>
+            <strong>Docent</strong>
             <span>Answers from your documents</span>
           </div>
         </div>

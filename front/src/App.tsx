@@ -18,8 +18,8 @@ import { CloseIcon } from './components/icons'
 
 type Notice = { kind: 'success' | 'error'; text: string }
 
-const STORAGE_KEY = 'source-chat:messages'
-const SESSION_KEY = 'source-chat:session'
+const STORAGE_KEY = 'docent:messages'
+const SESSION_KEY = 'docent:session'
 
 // crypto.randomUUID only exists on HTTPS or localhost; fall back elsewhere.
 function makeId(): string {

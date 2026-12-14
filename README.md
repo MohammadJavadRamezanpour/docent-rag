@@ -1,10 +1,12 @@
-# Source Chat
+# Docent
+
+*A docent is a guide who answers questions about a collection. Docent does the same for your documents.*
 
 **Ask questions about your own documents and get answers grounded only in them.**
 
 Upload a TXT, Markdown or PDF file, ask a question, and the assistant answers from what the file says. If the answer isn't in your sources, it says *"I don't know"* instead of guessing. Delete a file and the assistant forgets it.
 
-Source Chat is a full-stack retrieval-augmented generation (RAG) app: a React and TypeScript frontend, a FastAPI backend, and Langflow running the retrieval and chat pipelines, all packaged with Docker Compose for development and production.
+Docent is a full-stack retrieval-augmented generation (RAG) app: a React and TypeScript frontend, a FastAPI backend, and Langflow running the retrieval and chat pipelines, all packaged with Docker Compose for development and production.
 
 ![Python](https://img.shields.io/badge/Python-3.13-3776AB?logo=python&logoColor=white)
 ![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white)
@@ -14,7 +16,7 @@ Source Chat is a full-stack retrieval-augmented generation (RAG) app: a React an
 ![Docker](https://img.shields.io/badge/Docker_Compose-2496ED?logo=docker&logoColor=white)
 ![Tests](https://img.shields.io/badge/tests-45_passing-2EA043)
 
-![Source Chat demo: a file is uploaded, a question and a follow-up about it are answered, the file is deleted, and the same question now gets "I don't know"](docs/demo.gif)
+![Docent demo: a file is uploaded, a question and a follow-up about it are answered, the file is deleted, and the same question now gets "I don't know"](docs/demo.gif)
 
 <sub>Upload a file, ask about it and follow up ("Does it print in colour?"), delete it, and ask again: the assistant no longer knows.</sub>
 
@@ -79,10 +81,10 @@ You need Docker with Compose v2 and an OpenAI API key.
 1. Clone the repository and create your environment file:
 
    ```bash
-   git clone https://github.com/MohammadJavadRamezanpour/rag-flagship-project.git
+   git clone https://github.com/MohammadJavadRamezanpour/docent-rag.git
    ```
    ```bash
-   cd rag-flagship-project && cp .env.example .env
+   cd docent-rag && cp .env.example .env
    ```
 
 2. Open `.env` and set two values: `OPENAI_API_KEY`, and `LANGFLOW_API_KEY`, which can be any long random string, for example from `openssl rand -hex 32`.
@@ -110,7 +112,7 @@ The Langflow editor runs at **http://localhost:7860** if you want to look at or 
 cp .env.production.example .env.production
 ```
 ```bash
-docker compose -p source-chat-prod -f compose.production.yaml --env-file .env.production up -d --build
+docker compose -p docent-prod -f compose.production.yaml --env-file .env.production up -d --build
 ```
 
 `LANGFLOW_DATABASE_URL` must point to a host the container can reach. On Docker Desktop that means `host.docker.internal`, not `localhost`. The `-p` project name keeps production containers and volumes separate from the development stack.
