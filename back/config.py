@@ -1,0 +1,11 @@
+import os
+
+LANGFLOW_API_KEY = os.getenv("LANGFLOW_API_KEY")
+LANGFLOW_BASE_URL = os.getenv("LANGFLOW_BASE_URL", "http://localhost:7860").rstrip("/")
+LANGFLOW_CHAT_FLOW_ID = os.getenv(
+    "LANGFLOW_CHAT_FLOW_ID", "37a7cf83-3b99-4db4-9745-e87cf8fb7af7"
+)
+LANGFLOW_INGEST_FLOW_ID = os.getenv(
+    "LANGFLOW_INGEST_FLOW_ID", "e7e18344-f391-4471-98c6-821716751d01"
+)
+KNOWLEDGE_BASE_NAME = "My_Knowledge"
