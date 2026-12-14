@@ -19,6 +19,7 @@ import { CloseIcon } from './components/icons'
 type Notice = { kind: 'success' | 'error'; text: string }
 
 const STORAGE_KEY = 'source-chat:messages'
+const SESSION_KEY = 'source-chat:session'
 
 // crypto.randomUUID only exists on HTTPS or localhost; fall back elsewhere.
 function makeId(): string {
@@ -34,6 +35,16 @@ function loadMessages(): ChatMessage[] {
     return Array.isArray(parsed) ? (parsed as ChatMessage[]) : []
   } catch {
     return []
+  }
+}
+
+// Kept with the saved messages: after a reload the old chat is still on
+// screen, so the assistant should still remember it.
+function loadSessionId(): string {
+  try {
+    return sessionStorage.getItem(SESSION_KEY) ?? makeId()
+  } catch {
+    return makeId()
   }
 }
 
@@ -59,6 +70,7 @@ function App() {
   const [uploadingName, setUploadingName] = useState<string | null>(null)
   const [deletingId, setDeletingId] = useState<string | null>(null)
   const [messages, setMessages] = useState<ChatMessage[]>(loadMessages)
+  const [sessionId, setSessionId] = useState(loadSessionId)
   const [sending, setSending] = useState(false)
   const [notice, setNotice] = useState<Notice | null>(null)
   const [apiStatus, setApiStatus] = useState<ApiStatus>('checking')
@@ -98,10 +110,11 @@ function App() {
   useEffect(() => {
     try {
       sessionStorage.setItem(STORAGE_KEY, JSON.stringify(messages))
+      sessionStorage.setItem(SESSION_KEY, sessionId)
     } catch {
       // Storage can be full or blocked; the chat still works without it.
     }
-  }, [messages])
+  }, [messages, sessionId])
 
   useEffect(() => {
     if (notice?.kind !== 'success') return
@@ -177,7 +190,7 @@ function App() {
     setSending(true)
 
     try {
-      const answer = await askQuestion(question)
+      const answer = await askQuestion(question, sessionId)
       setMessages((current) => [
         ...current,
         { id: makeId(), role: 'assistant', text: answer },
@@ -209,8 +222,11 @@ function App() {
     void ask(message.failedQuestion)
   }
 
+  // A new chat also starts a new conversation memory.
   function newChat() {
-    if (!sending) setMessages([])
+    if (sending) return
+    setMessages([])
+    setSessionId(makeId())
   }
 
   return (

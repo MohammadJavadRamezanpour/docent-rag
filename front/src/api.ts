@@ -69,11 +69,13 @@ export async function deleteSource(id: string): Promise<void> {
   }
 }
 
-export async function askQuestion(query: string): Promise<string> {
+// sessionId ties questions into one conversation, so the assistant
+// remembers earlier turns of the same chat.
+export async function askQuestion(query: string, sessionId: string): Promise<string> {
   const response = await fetch('/api/chat', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ query }),
+    body: JSON.stringify({ query, session_id: sessionId }),
   })
   const result = await readJson(response)
 
