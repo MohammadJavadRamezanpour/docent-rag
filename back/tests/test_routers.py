@@ -37,7 +37,18 @@ def test_chat_passes_the_session_id_to_langflow(api, fake_langflow):
 
     api.post("/chat", json={"query": "Hello", "session_id": "conversation-1"})
 
-    assert fake_langflow.calls[0][2]["session_id"] == "conversation-1"
+    [(_, kwargs)] = fake_langflow.calls_to("run_flow")
+    assert kwargs["session_id"] == "conversation-1"
+
+
+def test_chat_works_on_a_fresh_install(api, fake_langflow):
+    fake_langflow.knowledge_bases.clear()
+    fake_langflow.run_flow_result = chat_result("I don't know.")
+
+    response = api.post("/chat", json={"query": "Hello"})
+
+    assert response.status_code == 200
+    assert "create_knowledge_base" in fake_langflow.call_names()
 
 
 def test_chat_returns_502_when_langflow_fails(api, fake_langflow):
@@ -101,7 +112,7 @@ def test_upload_ingests_the_file(api, fake_langflow):
         "status": "success",
         "message": "File 'notes.txt' ingested successfully.",
     }
-    assert fake_langflow.call_names() == ["upload_file", "run_flow"]
+    assert fake_langflow.call_names() == ["knowledge_base_exists", "upload_file", "run_flow"]
 
 
 def test_upload_returns_502_when_ingest_fails(api, fake_langflow):

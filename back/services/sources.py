@@ -1,5 +1,6 @@
 from ..config import KNOWLEDGE_BASE_NAME, LANGFLOW_INGEST_FLOW_ID
 from ..clients.langflow import langflow_client
+from .knowledge_base import ensure_knowledge_base
 
 
 class RebuildFailed(Exception):
@@ -17,6 +18,7 @@ def ingest(path, filename):
     )
 
 def add_source(filename, file, content_type):
+    ensure_knowledge_base()
     result = langflow_client.upload_file(filename, file, content_type)
     ingest_response = ingest(result["path"], filename)
     return ingest_response

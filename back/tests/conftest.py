@@ -13,6 +13,7 @@ def fake_langflow(monkeypatch) -> FakeLangflow:
     fake = FakeLangflow()
     monkeypatch.setattr("back.services.sources.langflow_client", fake)
     monkeypatch.setattr("back.services.chat.langflow_client", fake)
+    monkeypatch.setattr("back.services.knowledge_base.langflow_client", fake)
     monkeypatch.setattr("back.routers.sources.langflow_client", fake)
     return fake
 

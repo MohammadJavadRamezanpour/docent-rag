@@ -7,6 +7,8 @@ what the services ask Langflow to do and how the routers report errors.
 
 import requests
 
+from back.config import KNOWLEDGE_BASE_NAME
+
 
 def http_error(status_code: int) -> requests.HTTPError:
     """An HTTPError like the one `raise_for_status()` raises."""
@@ -26,6 +28,8 @@ class FakeLangflow:
         self.calls: list[tuple] = []
         self.failures: dict[str, Exception] = {}
         self.run_flow_result: dict = {}
+        # Like a set-up installation; clear it to act like a fresh one.
+        self.knowledge_bases: set[str] = {KNOWLEDGE_BASE_NAME}
 
     def fail(self, method: str, error: Exception) -> None:
         """Make the next calls to `method` raise `error`."""
@@ -33,6 +37,10 @@ class FakeLangflow:
 
     def call_names(self) -> list[str]:
         return [call[0] for call in self.calls]
+
+    def calls_to(self, method: str) -> list[tuple]:
+        """The (args, kwargs) of every call to `method`, in order."""
+        return [(args, kwargs) for name, args, kwargs in self.calls if name == method]
 
     def _record(self, method: str, *args, **kwargs) -> None:
         self.calls.append((method, args, kwargs))
@@ -55,10 +63,16 @@ class FakeLangflow:
         self._record("run_flow", flow_id, input_value, **kwargs)
         return self.run_flow_result
 
+    def knowledge_base_exists(self, name):
+        self._record("knowledge_base_exists", name)
+        return name in self.knowledge_bases
+
     def delete_knowledge_base(self, name):
         self._record("delete_knowledge_base", name)
+        self.knowledge_bases.discard(name)
         return {}
 
     def create_knowledge_base(self, name):
         self._record("create_knowledge_base", name)
+        self.knowledge_bases.add(name)
         return {"dir_name": name}

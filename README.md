@@ -12,7 +12,7 @@ Source Chat is a full-stack retrieval-augmented generation (RAG) app: a React an
 ![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white)
 ![Langflow](https://img.shields.io/badge/Langflow-1.14-7528FC)
 ![Docker](https://img.shields.io/badge/Docker_Compose-2496ED?logo=docker&logoColor=white)
-![Tests](https://img.shields.io/badge/tests-34_passing-2EA043)
+![Tests](https://img.shields.io/badge/tests-45_passing-2EA043)
 
 <!-- Demo: record a short GIF (upload → ask → delete → ask again), save it as docs/demo.gif, and uncomment:
 ![Source Chat demo](docs/demo.gif)
@@ -76,13 +76,7 @@ You need Docker with Compose v2 and an OpenAI API key.
    docker compose up -d --build
    ```
 
-4. Once Langflow has started (about a minute on the first run), create the knowledge base. This is needed once per installation:
-
-   ```bash
-   docker compose exec langflow sh -c 'curl -s -X POST http://localhost:7860/api/v1/knowledge_bases -H "x-api-key: $LANGFLOW_API_KEY" -H "Content-Type: application/json" -d "{\"name\":\"My_Knowledge\",\"embedding_provider\":\"OpenAI\",\"embedding_model\":\"text-embedding-3-small\"}"'
-   ```
-
-5. Open **http://localhost:8080**, add a document and ask about it.
+4. Open **http://localhost:8080**, add a document and ask about it. On the first run Langflow needs about a minute to start, and the knowledge base is created automatically on the first upload or question.
 
 The Langflow editor runs at **http://localhost:7860** if you want to look at or change the flows. Both ports are bound to `127.0.0.1` only.
 
@@ -102,7 +96,7 @@ cp .env.production.example .env.production
 docker compose -p source-chat-prod -f compose.production.yaml --env-file .env.production up -d --build
 ```
 
-`LANGFLOW_DATABASE_URL` must point to a host the container can reach. On Docker Desktop that means `host.docker.internal`, not `localhost`. The `-p` project name keeps production containers and volumes separate from the development stack. Create the knowledge base once, as in step 4 of the Quick start, using the same `-p`, `-f` and `--env-file` options with `exec langflow`.
+`LANGFLOW_DATABASE_URL` must point to a host the container can reach. On Docker Desktop that means `host.docker.internal`, not `localhost`. The `-p` project name keeps production containers and volumes separate from the development stack.
 
 ## API
 
@@ -178,7 +172,7 @@ Each question used to get a fresh session ID, so the assistant forgot the previo
 
 ### Flows as code
 
-The Langflow flows are exported to JSON in the repository and imported on every start through `LANGFLOW_LOAD_FLOWS_PATH`. Development mounts them, and production bakes them into the image. Langflow validates API keys against an environment variable (`LANGFLOW_API_KEY_SOURCE=env`), so the API and Langflow share one secret and nobody has to create keys in the Langflow UI.
+The Langflow flows are exported to JSON in the repository and imported on every start through `LANGFLOW_LOAD_FLOWS_PATH`. Development mounts them, and production bakes them into the image. Langflow validates API keys against an environment variable (`LANGFLOW_API_KEY_SOURCE=env`), so the API and Langflow share one secret and nobody has to create keys in the Langflow UI. The API also creates the `My_Knowledge` knowledge base the first time an upload or question needs it. If two requests race to create it, Langflow's `409 Conflict` is treated as success. A new installation needs no manual steps.
 
 ### Safe defaults
 
@@ -192,10 +186,10 @@ The Langflow flows are exported to JSON in the repository and imported on every 
 .venv/bin/python -m pytest -v
 ```
 
-34 tests cover all three backend layers and run in well under a second, with no Langflow, network or API keys needed:
+45 tests cover all three backend layers and run in well under a second, with no Langflow, network or API keys needed:
 
-- **Client:** the URL, headers and body of each request; a missing knowledge base is ignored on delete; server errors raise.
-- **Services:** upload ingests the path Langflow returned; a rebuild deletes, recreates and re-ingests every file; failures become `RebuildFailed`; a missing file never triggers a rebuild; chat keeps or creates a session ID.
+- **Client:** the URL, headers and body of each request; a missing knowledge base is detected on lookup and ignored on delete; server errors raise.
+- **Services:** upload ingests the path Langflow returned; a rebuild deletes, recreates and re-ingests every file; failures become `RebuildFailed`; a missing file never triggers a rebuild; a fresh install creates the knowledge base before the first upload or question; chat keeps or creates a session ID.
 - **API:** response shapes and status codes for every endpoint, including `404`, `422`, `502` and `503`.
 
 A `FakeLangflow` test double ([`back/tests/helpers.py`](back/tests/helpers.py)) replaces the real client. It records every call and can be told to fail, so the router tests run the real routers and services end to end.
@@ -204,7 +198,6 @@ A `FakeLangflow` test double ([`back/tests/helpers.py`](back/tests/helpers.py)) 
 
 - **Citations:** show which passage each answer came from, so users can check it.
 - **Web pages as sources**, alongside files.
-- **Automatic setup:** create the knowledge base on first start instead of with a manual command.
 - **Per-file deletion** with pgvector, so a delete doesn't re-embed every file.
 - **Evaluation:** a script with sample questions and expected passages to measure answer quality.
 - **CI:** run the tests and the frontend build on every push.

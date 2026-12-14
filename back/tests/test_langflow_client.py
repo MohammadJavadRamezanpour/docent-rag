@@ -129,3 +129,23 @@ def test_create_knowledge_base_sets_the_embedding_model():
         "embedding_provider": "OpenAI",
         "embedding_model": "text-embedding-3-small",
     }
+
+
+def test_knowledge_base_exists_when_langflow_finds_it():
+    client, stub = client_with(make_response(body={"dir_name": "My_Knowledge"}))
+
+    assert client.knowledge_base_exists("My_Knowledge") is True
+    assert stub.requests[0][:2] == ("GET", "http://langflow.test/api/v1/knowledge_bases/My_Knowledge")
+
+
+def test_knowledge_base_does_not_exist_on_404():
+    client, _ = client_with(make_response(status_code=404))
+
+    assert client.knowledge_base_exists("My_Knowledge") is False
+
+
+def test_knowledge_base_exists_raises_on_server_errors():
+    client, _ = client_with(make_response(status_code=500))
+
+    with pytest.raises(requests.HTTPError):
+        client.knowledge_base_exists("My_Knowledge")

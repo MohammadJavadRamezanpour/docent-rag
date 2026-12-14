@@ -49,6 +49,17 @@ class LangflowClient:
         response.raise_for_status()
         return response.json()
 
+    def knowledge_base_exists(self, name):
+        response = self.session.get(
+            f"{self.base_url}/api/v1/knowledge_bases/{name}", timeout=30
+        )
+
+        if response.status_code == 404:
+            return False
+
+        response.raise_for_status()
+        return True
+
     def delete_knowledge_base(self, name):
         response = self.session.delete(
             f"{self.base_url}/api/v1/knowledge_bases/{name}", timeout=30
