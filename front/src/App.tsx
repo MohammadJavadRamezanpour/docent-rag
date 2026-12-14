@@ -1,195 +1,195 @@
-import { useEffect, useRef, useState } from 'react'
-import type { ChangeEvent, FormEvent } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import type { ChangeEvent } from 'react'
 import './App.css'
+import {
+  ACCEPTED_EXTENSIONS,
+  MAX_UPLOAD_BYTES,
+  askQuestion,
+  checkHealth,
+  deleteSource,
+  fetchSources,
+  uploadSource,
+} from './api'
+import type { Source } from './api'
+import { ChatPanel } from './components/ChatPanel'
+import type { ApiStatus, ChatMessage } from './components/ChatPanel'
+import { SourcesPanel } from './components/SourcesPanel'
+import { CloseIcon } from './components/icons'
 
-type Source = {
-  id?: string
-  name: string
-  path?: string
-  size?: number
+type Notice = { kind: 'success' | 'error'; text: string }
+
+const STORAGE_KEY = 'source-chat:messages'
+
+// crypto.randomUUID only exists on HTTPS or localhost; fall back elsewhere.
+function makeId(): string {
+  return typeof crypto.randomUUID === 'function'
+    ? crypto.randomUUID()
+    : `${Date.now()}-${Math.random().toString(36).slice(2)}`
 }
 
-type ChatMessage = {
-  id: string
-  role: 'assistant' | 'user'
-  text: string
-}
-
-type ApiResponse = {
-  status?: string
-  response?: string
-  message?: string
-  detail?: string
-}
-
-async function fetchSources(): Promise<Source[]> {
-  const response = await fetch('/api/sources')
-
-  if (!response.ok) {
-    throw new Error(`Could not load sources (${response.status})`)
+function loadMessages(): ChatMessage[] {
+  try {
+    const saved = sessionStorage.getItem(STORAGE_KEY)
+    const parsed: unknown = saved ? JSON.parse(saved) : []
+    return Array.isArray(parsed) ? (parsed as ChatMessage[]) : []
+  } catch {
+    return []
   }
-
-  const data: unknown = await response.json()
-
-  if (!Array.isArray(data)) {
-    throw new Error('The sources API returned an unexpected response.')
-  }
-
-  return data as Source[]
 }
 
 function getErrorMessage(error: unknown): string {
   return error instanceof Error ? error.message : 'Something went wrong.'
 }
 
-function formatFileSize(size?: number): string {
-  if (!size) return 'File'
+function validateFile(file: File): string | null {
+  const dot = file.name.lastIndexOf('.')
+  const extension = dot === -1 ? '' : file.name.slice(dot + 1).toLowerCase()
 
-  if (size < 1024 * 1024) {
-    return `${Math.max(1, Math.round(size / 1024))} KB`
+  if (!ACCEPTED_EXTENSIONS.includes(extension)) {
+    return `${file.name} isn’t supported. Upload a TXT, MD or PDF file.`
   }
-
-  return `${(size / (1024 * 1024)).toFixed(1)} MB`
+  if (file.size === 0) return `${file.name} is empty.`
+  if (file.size > MAX_UPLOAD_BYTES) return `${file.name} is larger than 50 MB.`
+  return null
 }
 
 function App() {
-  const [sources, setSources] = useState<Source[]>([])
-  const [messages, setMessages] = useState<ChatMessage[]>([
-    {
-      id: 'welcome',
-      role: 'assistant',
-      text: 'Ask a question about the information in your sources.',
-    },
-  ])
-  const [question, setQuestion] = useState('')
-  const [sending, setSending] = useState(false)
-  const [uploading, setUploading] = useState(false)
+  const [sources, setSources] = useState<Source[] | null>(null)
+  const [loadError, setLoadError] = useState<string | null>(null)
+  const [uploadingName, setUploadingName] = useState<string | null>(null)
   const [deletingId, setDeletingId] = useState<string | null>(null)
-  const [notice, setNotice] = useState('')
-  // Deleting rebuilds the whole knowledge base, so block uploads and other
-  // deletes until it finishes.
-  const busy = uploading || deletingId !== null
+  const [messages, setMessages] = useState<ChatMessage[]>(loadMessages)
+  const [sending, setSending] = useState(false)
+  const [notice, setNotice] = useState<Notice | null>(null)
+  const [apiStatus, setApiStatus] = useState<ApiStatus>('checking')
   const fileInput = useRef<HTMLInputElement>(null)
 
-  useEffect(() => {
-    fetchSources()
-      .then(setSources)
-      .catch((error: unknown) => setNotice(getErrorMessage(error)))
+  // Deleting rebuilds the whole knowledge base, so uploads and deletes wait
+  // for each other.
+  const busy = uploadingName !== null || deletingId !== null
+
+  const refreshSources = useCallback(async () => {
+    try {
+      setSources(await fetchSources())
+      setLoadError(null)
+    } catch (error: unknown) {
+      setLoadError(getErrorMessage(error))
+    }
   }, [])
 
-  async function handleUpload(event: ChangeEvent<HTMLInputElement>) {
-    const input = event.currentTarget
-    const file = input.files?.[0]
+  useEffect(() => {
+    void refreshSources()
+  }, [refreshSources])
 
-    if (!file) return
+  useEffect(() => {
+    let active = true
+    async function ping() {
+      const online = await checkHealth()
+      if (active) setApiStatus(online ? 'online' : 'offline')
+    }
+    void ping()
+    const timer = window.setInterval(ping, 30_000)
+    return () => {
+      active = false
+      window.clearInterval(timer)
+    }
+  }, [])
 
-    setUploading(true)
-    setNotice('')
+  useEffect(() => {
+    try {
+      sessionStorage.setItem(STORAGE_KEY, JSON.stringify(messages))
+    } catch {
+      // Storage can be full or blocked; the chat still works without it.
+    }
+  }, [messages])
+
+  useEffect(() => {
+    if (notice?.kind !== 'success') return
+    const timer = window.setTimeout(() => setNotice(null), 4500)
+    return () => window.clearTimeout(timer)
+  }, [notice])
+
+  // Leaving mid-upload or mid-delete would hide whether it finished.
+  useEffect(() => {
+    if (!busy) return
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault()
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [busy])
+
+  function openFilePicker() {
+    if (!busy) fileInput.current?.click()
+  }
+
+  async function addSource(file: File) {
+    if (busy) return
+
+    const problem = validateFile(file)
+    if (problem) {
+      setNotice({ kind: 'error', text: problem })
+      return
+    }
+
+    setUploadingName(file.name)
+    setNotice(null)
 
     try {
-      const formData = new FormData()
-      formData.append('file', file)
-
-      const response = await fetch('/api/upload_source', {
-        method: 'POST',
-        body: formData,
-      })
-
-      const result = (await response.json()) as ApiResponse
-
-      if (!response.ok || result.status !== 'success') {
-        throw new Error(result.detail ?? result.message ?? 'Upload failed.')
-      }
-
-      const updatedSources = await fetchSources()
-      setSources(updatedSources)
-      setNotice(`${file.name} was uploaded and ingested.`)
+      await uploadSource(file)
+      setNotice({ kind: 'success', text: `${file.name} is ready to ask about.` })
     } catch (error: unknown) {
-      setNotice(getErrorMessage(error))
+      setNotice({ kind: 'error', text: getErrorMessage(error) })
     } finally {
-      setUploading(false)
-      input.value = ''
+      await refreshSources()
+      setUploadingName(null)
     }
   }
 
-  async function handleDelete(source: Source) {
+  function handleFileChange(event: ChangeEvent<HTMLInputElement>) {
+    const input = event.currentTarget
+    const file = input.files?.[0]
+    input.value = ''
+    if (file) void addSource(file)
+  }
+
+  async function removeSource(source: Source) {
     if (!source.id || busy) return
 
-    const confirmed = window.confirm(
-      `Delete "${source.name}"? The assistant will stop using it.`,
-    )
-    if (!confirmed) return
-
     setDeletingId(source.id)
-    setNotice('')
+    setNotice(null)
 
     try {
-      const response = await fetch(`/api/sources/${source.id}`, {
-        method: 'DELETE',
+      await deleteSource(source.id)
+      setNotice({
+        kind: 'success',
+        text: `${source.name} was deleted. The assistant no longer uses it.`,
       })
-
-      const result = (await response.json()) as ApiResponse
-
-      if (!response.ok || result.status !== 'success') {
-        throw new Error(result.detail ?? result.message ?? 'Delete failed.')
-      }
-
-      setNotice(`${source.name} was deleted.`)
     } catch (error: unknown) {
-      setNotice(getErrorMessage(error))
+      setNotice({ kind: 'error', text: getErrorMessage(error) })
     } finally {
       // Refresh even after a failure: the file may be gone even if the
       // knowledge base rebuild failed.
-      try {
-        setSources(await fetchSources())
-      } catch {
-        // Keep the current list; the notice already explains the error.
-      }
+      await refreshSources()
       setDeletingId(null)
     }
   }
 
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-
-    const text = question.trim()
-    if (!text || sending) return
-
-    setMessages((current) => [
-      ...current,
-      { id: crypto.randomUUID(), role: 'user', text },
-    ])
-    setQuestion('')
+  async function ask(question: string) {
     setSending(true)
 
     try {
-      const response = await fetch('/api/chat', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ query: text }),
-      })
-
-      const result = (await response.json()) as ApiResponse
-
-      if (!response.ok || result.status !== 'success') {
-        throw new Error(result.detail ?? result.message ?? 'The chat request failed.')
-      }
-
+      const answer = await askQuestion(question)
       setMessages((current) => [
         ...current,
-        {
-          id: crypto.randomUUID(),
-          role: 'assistant',
-          text: result.response ?? 'The API returned an empty answer.',
-        },
+        { id: makeId(), role: 'assistant', text: answer },
       ])
     } catch (error: unknown) {
       setMessages((current) => [
         ...current,
         {
-          id: crypto.randomUUID(),
+          id: makeId(),
           role: 'assistant',
-          text: `I couldn't get an answer: ${getErrorMessage(error)}`,
+          text: `I couldn’t get an answer: ${getErrorMessage(error)}`,
+          failedQuestion: question,
         },
       ])
     } finally {
@@ -197,147 +197,73 @@ function App() {
     }
   }
 
+  function send(text: string) {
+    if (sending) return
+    setMessages((current) => [...current, { id: makeId(), role: 'user', text }])
+    void ask(text)
+  }
+
+  function retry(message: ChatMessage) {
+    if (sending || !message.failedQuestion) return
+    setMessages((current) => current.filter((item) => item.id !== message.id))
+    void ask(message.failedQuestion)
+  }
+
+  function newChat() {
+    if (!sending) setMessages([])
+  }
+
   return (
     <div className="app-shell">
-      <aside className="sidebar">
-        <div className="brand">
-          <div className="brand-mark">S</div>
-          <div>
-            <strong>Source Chat</strong>
-            <span>Ask your documents</span>
-          </div>
-        </div>
+      <SourcesPanel
+        sources={sources}
+        loadError={loadError}
+        uploadingName={uploadingName}
+        deletingId={deletingId}
+        busy={busy}
+        onPickFile={openFilePicker}
+        onDropFile={(file) => void addSource(file)}
+        onDelete={(source) => void removeSource(source)}
+        onRetryLoad={() => void refreshSources()}
+      />
 
-        <section className="source-section">
-          <div className="section-heading">
-            <div>
-              <p className="eyebrow">KNOWLEDGE BASE</p>
-              <h2>Your sources</h2>
-            </div>
-            <span className="source-count">{sources.length}</span>
-          </div>
+      <ChatPanel
+        messages={messages}
+        sending={sending}
+        apiStatus={apiStatus}
+        sourceCount={sources?.length ?? null}
+        onSend={send}
+        onRetry={retry}
+        onNewChat={newChat}
+        onAddSource={openFilePicker}
+      />
 
+      <input
+        ref={fileInput}
+        className="hidden-input"
+        type="file"
+        accept={ACCEPTED_EXTENSIONS.map((extension) => `.${extension}`).join(',')}
+        onChange={handleFileChange}
+        tabIndex={-1}
+        aria-hidden="true"
+      />
+
+      {notice && (
+        <div
+          className={`toast is-${notice.kind}`}
+          role={notice.kind === 'error' ? 'alert' : 'status'}
+        >
+          <span>{notice.text}</span>
           <button
-            className="upload-button"
             type="button"
-            onClick={() => fileInput.current?.click()}
-            disabled={busy}
+            className="icon-button"
+            onClick={() => setNotice(null)}
+            aria-label="Dismiss message"
           >
-            {uploading ? 'Uploading…' : '+ Add a source'}
+            <CloseIcon />
           </button>
-
-          <input
-            ref={fileInput}
-            className="hidden-input"
-            type="file"
-            accept=".txt,.md,.pdf"
-            onChange={handleUpload}
-          />
-
-          {notice && <p className="notice" role="status">{notice}</p>}
-
-          <div className="source-list">
-            {sources.length === 0 ? (
-              <p className="empty-sources">No uploaded files found yet.</p>
-            ) : (
-              sources.map((source) => (
-                <div
-                  className="source-item"
-                  key={source.id ?? source.path ?? source.name}
-                >
-                  <div className="file-icon">TXT</div>
-                  <div className="source-info">
-                    <strong>{source.name}</strong>
-                    <span>{formatFileSize(source.size)}</span>
-                  </div>
-                  {deletingId === source.id ? (
-                    <span className="deleting-label">Deleting…</span>
-                  ) : (
-                    <>
-                      <span className="ready-dot" title="Uploaded to Langflow" />
-                      {source.id && (
-                        <button
-                          className="delete-button"
-                          type="button"
-                          onClick={() => handleDelete(source)}
-                          disabled={busy}
-                          aria-label={`Delete ${source.name}`}
-                          title="Delete source"
-                        >
-                          <svg viewBox="0 0 24 24" aria-hidden="true">
-                            <path d="M4 7h16M10 11v6M14 11v6M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2l1-12M9 7V4h6v3" />
-                          </svg>
-                        </button>
-                      )}
-                    </>
-                  )}
-                </div>
-              ))
-            )}
-          </div>
-        </section>
-
-        <div className="sidebar-footer">
-          Files are added to your Langflow knowledge base.
         </div>
-      </aside>
-
-      <main className="chat-panel">
-        <header className="topbar">
-          <div>
-            <p className="eyebrow">SOURCE-GROUNDED ASSISTANT</p>
-            <h1>Ask your sources</h1>
-          </div>
-          <span className="connection-status">
-            <span className="ready-dot" />
-            Local API
-          </span>
-        </header>
-
-        <section className="conversation" aria-live="polite">
-          <div className="conversation-intro">
-            <span className="assistant-avatar">S</span>
-            <div>
-              <strong>Source Chat</strong>
-              <p>Answers are generated by your connected knowledge base.</p>
-            </div>
-          </div>
-
-          {messages.map((message) => (
-            <div className={`message-row ${message.role}`} key={message.id}>
-              {message.role === 'assistant' && (
-                <span className="message-avatar">S</span>
-              )}
-              <div className="message-bubble">{message.text}</div>
-            </div>
-          ))}
-
-          {sending && (
-            <div className="message-row assistant">
-              <span className="message-avatar">S</span>
-              <div className="message-bubble typing">Searching your sources…</div>
-            </div>
-          )}
-        </section>
-
-        <div className="composer-area">
-          <form className="composer" onSubmit={handleSubmit}>
-            <input
-              value={question}
-              onChange={(event) => setQuestion(event.target.value)}
-              placeholder="Ask a question about your sources…"
-              aria-label="Your question"
-              disabled={sending}
-            />
-            <button type="submit" disabled={sending || !question.trim()}>
-              Send
-            </button>
-          </form>
-          <p className="composer-hint">
-            Check important details against the original source.
-          </p>
-        </div>
-      </main>
+      )}
     </div>
   )
 }
