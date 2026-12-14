@@ -35,6 +35,3 @@ class DeleteSourceResponse(BaseModel):
 
 class HealthResponse(BaseModel):
     status: str
-
-class SearchRequest(BaseModel):
-    query: str
